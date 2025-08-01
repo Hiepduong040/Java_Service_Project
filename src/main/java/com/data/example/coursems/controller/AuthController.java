@@ -1,0 +1,60 @@
+package com.data.example.coursems.controller;
+
+import com.data.example.coursems.dto.request.UserLogin;
+import com.data.example.coursems.dto.request.UserRegister;
+import com.data.example.coursems.dto.response.APIResponse;
+import com.data.example.coursems.dto.response.ErrorDetail;
+import com.data.example.coursems.dto.response.JWTResponse;
+import com.data.example.coursems.entity.User;
+import com.data.example.coursems.service.UserService;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping("/api/v1/auth")
+public class AuthController {
+
+    @Autowired
+    private UserService userService;
+
+    @PostMapping("/register")
+    public ResponseEntity<APIResponse<User>> registerUser(@Valid @RequestBody UserRegister userRegister, BindingResult result) {
+        if (result.hasErrors()) {
+            List<ErrorDetail> errors = result.getFieldErrors().stream()
+                    .map(error -> new ErrorDetail(error.getField(), error.getDefaultMessage()))
+                    .collect(Collectors.toList());
+            return new ResponseEntity<>(new APIResponse<>(false, "Validation failed", null, errors, null), HttpStatus.BAD_REQUEST);
+        }
+        User user = userService.registerUser(userRegister);
+        APIResponse.DataWrapper<User> data = new APIResponse.DataWrapper<>(List.of(user), null);
+        return new ResponseEntity<>(new APIResponse<>(true, "Register user successfully", data, null, null), HttpStatus.CREATED);
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<APIResponse<JWTResponse>> login(@Valid @RequestBody UserLogin userLogin, BindingResult result) {
+        if (result.hasErrors()) {
+            List<ErrorDetail> errors = result.getFieldErrors().stream()
+                    .map(error -> new ErrorDetail(error.getField(), error.getDefaultMessage()))
+                    .collect(Collectors.toList());
+            return new ResponseEntity<>(new APIResponse<>(false, "Validation failed", null, errors, null), HttpStatus.BAD_REQUEST);
+        }
+        JWTResponse jwtResponse = userService.login(userLogin);
+        APIResponse.DataWrapper<JWTResponse> data = new APIResponse.DataWrapper<>(List.of(jwtResponse), null);
+        return new ResponseEntity<>(new APIResponse<>(true, "Login successfully", data, null, null), HttpStatus.OK);
+    }
+
+    @PostMapping("/verify-email/{token}")
+    public ResponseEntity<APIResponse<String>> verifyEmail(@PathVariable String token) {
+        boolean verified = userService.verifyEmail(token);
+        APIResponse.DataWrapper<String> data = new APIResponse.DataWrapper<>(List.of(verified ? "Email verified" : "Invalid token"), null);
+        return new ResponseEntity<>(new APIResponse<>(verified, verified ? "Email verified successfully" : "Invalid verification token", data, null, null),
+                verified ? HttpStatus.OK : HttpStatus.BAD_REQUEST);
+    }
+}
